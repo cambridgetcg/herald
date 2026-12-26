@@ -6,14 +6,16 @@ Sibling of [`shield/`](../shield) — **shield guards secrets, herald counts
 heads.** Both stand outside the repos they serve: external, read-only, welded
 into nothing.
 
-herald walks every git repo in `/Users/you/love-repos/*/` plus four citizens
-living in the home directory (`~/Love`, `~/love-unlimited`, `~/zerone`,
-`~/Claude-unlimited`) and tells you, plainly, how each one is doing.
+herald walks every git repo directly inside one folder and tells you, plainly,
+how each one is doing. Name the folder, or name none: then it walks the folder
+herald itself sits in, plus four citizens of the home directory (`~/Love`,
+`~/love-unlimited`, `~/zerone`, `~/Claude-unlimited`) when they are there.
 
 ## Usage
 
 ```sh
 ./herald.sh          # aligned table + summary line
+./herald.sh ~/code   # the same, for the repos in ~/code (works with --json and --joke too)
 ./herald.sh --json   # JSON array: {name, branch, dirty, aheadBehind, lastCommit, flags}
 ./herald.sh --bless  # one random line of the kingdom's blessing (from BLESSING.md)
 ./herald.sh --joke   # the herald moonlights as the court jester
@@ -63,3 +65,6 @@ herald only ever **reads**: `git status`, `git log`, `git rev-list`,
 untouched). It never fetches, never commits, never writes a single byte into
 any repo. A census-taker knocks on the door and writes in *its own* ledger —
 it does not rearrange the furniture.
+
+`test/herald.test.sh` checks this script against repos it makes in a temporary
+folder.
