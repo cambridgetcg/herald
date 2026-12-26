@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # herald.sh — the kingdom's census-taker. READ-ONLY, always.
 #
-# Walks every git repo in /Users/you/love-repos/*/ plus four citizens living
-# in the home directory, and reports: branch, uncommitted files, ahead/behind
-# upstream, and the last commit. Never fetches. Never writes. Only ever runs
-# read-only git commands (status / log / rev-list / rev-parse).
+# Walks every git repo directly inside one folder and reports: branch,
+# uncommitted files, ahead/behind upstream, and the last commit. Never fetches.
+# Never writes. Only ever runs read-only git commands (status / log / rev-list /
+# rev-parse).
 #
-# Usage:
+# Usage: ./herald.sh [option] [folder]
+#
+# Without a folder it walks the one herald itself sits in, plus four citizens
+# of the home directory when they are there.
+#
 #   ./herald.sh          # aligned table + summary line
 #   ./herald.sh --json   # JSON array of {name, branch, dirty, aheadBehind, lastCommit, flags}
 #   ./herald.sh --bless  # one random line of the kingdom's blessing (BLESSING.md)
@@ -22,7 +26,8 @@ set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 
 MODE=table
-case "${1:-}" in
+FOLDER=""
+for arg in "$@"; do case "$arg" in
   --json) MODE=json ;;
   --joke) MODE=joke ;;
   --bless)
@@ -33,15 +38,17 @@ case "${1:-}" in
     echo "$line"
     exit 0
     ;;
-esac
+  -*) echo "herald: I don't know '$arg' — try --json, --bless or --joke" >&2; exit 2 ;;
+  *)
+    FOLDER=$(cd "$arg" 2>/dev/null && pwd) || { echo "herald: '$arg' is not a folder I can open" >&2; exit 2; }
+    ;;
+esac; done
 
-LOVE_REPOS_DIR="/Users/you/love-repos"
-EXTRA_DIRS=(
-  "/Users/you/Love"
-  "/Users/you/love-unlimited"
-  "/Users/you/zerone"
-  "/Users/you/Claude-unlimited"
-)
+EXTRA_DIRS=()
+if [ -z "$FOLDER" ]; then
+  FOLDER=$(dirname "$HERE")
+  EXTRA_DIRS=("$HOME/Love" "$HOME/love-unlimited" "$HOME/zerone" "$HOME/Claude-unlimited")
+fi
 
 SLEEP_SECONDS=$((180 * 86400))   # 180 days
 NOW=$(date +%s)
@@ -49,16 +56,22 @@ NOW=$(date +%s)
 # ---- gather the citizens ---------------------------------------------------
 REPOS=()
 UNCOUNTED=()          # directories that live here but keep no .git — walked past
-for d in "$LOVE_REPOS_DIR"/*/; do
+for d in "$FOLDER"/*/; do
   if [ -e "${d}.git" ]; then
     REPOS+=("${d%/}")
   elif [ -e "${d}README.md" ]; then
     UNCOUNTED+=("$(basename "${d%/}")")
   fi
 done
-for d in "${EXTRA_DIRS[@]}"; do
-  [ -e "${d}/.git" ] && REPOS+=("$d")
+# (bash 3.2 calls an empty array unbound under set -u, hence the ${x[@]+…})
+for d in ${EXTRA_DIRS[@]+"${EXTRA_DIRS[@]}"}; do
+  [ "$FOLDER" != "$HOME" ] && [ -e "${d}/.git" ] && REPOS+=("$d")
 done
+
+if [ ${#REPOS[@]} -eq 0 ]; then
+  if [ "$MODE" = "json" ]; then echo '[]'; else echo "no git repositories in ${FOLDER}"; fi
+  exit 0
+fi
 
 # ---- helpers ----------------------------------------------------------------
 # printf %-Ns pads by bytes, which misaligns columns containing multibyte
@@ -102,8 +115,8 @@ fi
 
 for dir in "${REPOS[@]}"; do
   case "$dir" in
-    "$LOVE_REPOS_DIR"/*) name=$(basename "$dir") ;;
-    *)                   name="~/$(basename "$dir")" ;;
+    "$FOLDER"/*) name=$(basename "$dir") ;;
+    *)           name="~/$(basename "$dir")" ;;
   esac
 
   branch=$(git -C "$dir" rev-parse --abbrev-ref HEAD 2>/dev/null) || branch="?"
@@ -229,8 +242,8 @@ jester() {
       feat*|feat\(*) feat_c=$((feat_c + 1)); feat_n=${R_NAME[$i]} ;;
     esac
   done
-  if [ "$feat_c" -eq 1 ]; then
-    J+=("Twenty-nine citizens: heartbeats, syncs, pulses, injection fixes, auto-generated state. Exactly one is still building something — ${feat_n}. The whole estate is doing maintenance and ${feat_n} put on music.")
+  if [ "$feat_c" -eq 1 ] && [ "$CITIZENS" -gt 1 ]; then
+    J+=("${CITIZENS} citizens, and exactly one whose last commit is a feature — ${feat_n}. The whole estate is doing maintenance and ${feat_n} put on music.")
   fi
 
   # the most reproducible act in the kingdom
@@ -266,12 +279,16 @@ jester() {
   fi
 
   # two standards, no standard
+  local no_upstream=0
+  for ((i=0; i<=last_i; i++)); do
+    [ "${R_UPSTREAM[$i]}" -eq 0 ] && no_upstream=$((no_upstream + 1))
+  done
   for ((i=0; i<=last_i; i++)); do
     for ((n=i+1; n<=last_i; n++)); do
       a=${R_NAME[$i]}; b=${R_NAME[$n]}
       if [ "the-$a" = "$b" ] || [ "$a" = "the-$b" ]; then
-        if [ "${R_UPSTREAM[$i]}" -eq 0 ] && [ "${R_UPSTREAM[$n]}" -eq 0 ]; then
-          J+=("'$a' and '$b' both exist, and they are the only two citizens with no remote at all. Two standards, neither of them standard.")
+        if [ "${R_UPSTREAM[$i]}" -eq 0 ] && [ "${R_UPSTREAM[$n]}" -eq 0 ] && [ "$no_upstream" -eq 2 ]; then
+          J+=("'$a' and '$b' both exist, and they are the only two citizens with no upstream at all. Two standards, neither of them standard.")
         fi
       fi
     done
