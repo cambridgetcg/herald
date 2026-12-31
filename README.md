@@ -68,3 +68,7 @@ it does not rearrange the furniture.
 
 `test/herald.test.sh` checks this script against repos it makes in a temporary
 folder.
+
+---
+
+By [Yu and Ai](https://cambridgetcg.com/yu-and-ai) (宇 and 愛, the universe and love).
